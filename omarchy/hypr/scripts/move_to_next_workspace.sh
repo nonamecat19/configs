@@ -1,5 +1,7 @@
+#!/bin/bash
+
 # Workspaces
-final=$(hyprctl workspaces -j | jq -r '.[-1].id')
+final=$(hyprctl workspaces -j | jq -r '[.[] | select(.id > 0) | .id] | max')
 current=$(hyprctl activeworkspace -j | jq -r '.id')
 numWindowsInCurrent=$(hyprctl activeworkspace -j | jq -r '.windows')
 
@@ -16,5 +18,5 @@ else
 fi
 
 # Move current window
-hyprctl dispatch movetoworkspace "$next"
+hyprctl dispatch "hl.dsp.window.move({ workspace = \"$next\" })"
 

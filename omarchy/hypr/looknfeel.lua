@@ -14,7 +14,7 @@ hl.config({
     rounding = 12,
 
     -- Slightly fade unfocused windows.
-    inactive_opacity = 0.95,
+    inactive_opacity = 0.975,
   },
 })
 
@@ -22,3 +22,5 @@ hl.config({
 -- Find its class with: hyprctl clients
 -- o.transparent_window("my-app")
 -- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
+
+o.transparent_window({ tag = "terminal" }, "0.92 override 0.92 override")

@@ -48,7 +48,13 @@ clones from elsewhere is left out — it comes back on its own after a reinstall
   triangle in the level's colour with the alert's duration shows in the pill,
   and a row sits in the card. `"alerts": false` turns it off, and `alertRegion`
   picks another oblast. The card closes when the
-  pointer leaves it. Tests:
+  pointer leaves it. The card shows the time, date and a month calendar on the
+  left and the media or status column on the right; the track timeline seeks.
+  `Island.qml` keeps the state and the card morph; each card view
+  (`MediaView`, `InfoView`, `CalendarView`, `OsdView`, `NoteView`) and piece
+  (`CompactRow`, `SeekBar`, `OutageBlock`, `AlertRow`, …) is its own file and
+  reads the island through its `island` property; `Motion.js` holds the
+  shared easing and timings. Tests:
   `node --test omarchy/plugins/nnc.island/tests/`.
 - `omarchy/extensions/menu.sh`, `omarchy/branding/`, `omarchy/defaults/agent`
 

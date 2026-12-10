@@ -12,10 +12,7 @@ Reveal {
   height: island.calHeight - island.cardPad * 2
 
   readonly property var month: CalendarModel.shiftMonth(island.nowYear, island.nowMonth, island.calOffset)
-  readonly property var cells: CalendarModel.monthGrid(month.year, month.month, island.formatLocale.firstDayOfWeek,
-                                                       new Date(island.nowYear, island.nowMonth, island.nowDay))
   readonly property real cellWidth: width / 7
-  property int direction: 1
   property real wheelDelta: 0
 
   function capital(text) {
@@ -25,9 +22,7 @@ Reveal {
 
   function shift(delta) {
     if (delta === 0) return
-    direction = delta > 0 ? 1 : -1
     island.calOffset += delta
-    monthSwap.restart()
   }
 
   Rectangle {
@@ -118,7 +113,7 @@ Reveal {
     height: Style.space(20)
 
     Repeater {
-      model: CalendarModel.weekdayOrder(island.formatLocale.firstDayOfWeek)
+      model: CalendarModel.weekdayOrder(island.weekStart)
       IText {
         required property int modelData
         width: calView.cellWidth
@@ -139,6 +134,7 @@ Reveal {
     anchors.right: parent.right
     anchors.top: calWeekdays.bottom
     height: island.calCell * 6
+    clip: true
 
     WheelHandler {
       acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -151,64 +147,69 @@ Reveal {
       }
     }
 
-    Grid {
-      id: calGrid
-      columns: 7
-      transform: Translate { id: calSlide }
-
-      Repeater {
-        model: calView.cells
-        Item {
-          id: dayCell
-          required property var modelData
-          width: calView.cellWidth
-          height: island.calCell
-
-          HoverHandler { id: dayHover }
-
-          Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(parent.width, parent.height) - Style.space(4)
-            height: width
-            radius: width / 2
-            color: dayCell.modelData.today ? island.accentColor
-              : (dayHover.hovered && dayCell.modelData.inMonth ? island.trackColor : "transparent")
-            scale: dayHover.hovered && !dayCell.modelData.today ? 1.08 : 1
-            Behavior on color { ColorAnimation { duration: Style.duration(160) } }
-            Behavior on scale { NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutBack; easing.overshoot: 2.0 } }
-          }
-
-          IText {
-            anchors.centerIn: parent
-            text: String(dayCell.modelData.day)
-            font.bold: dayCell.modelData.today
-            font.features: { "tnum": 1 }
-            color: dayCell.modelData.today ? island.islandColor
-              : (!dayCell.modelData.inMonth ? Util.alpha(island.inkColor, 0.25)
-              : (dayCell.modelData.weekend ? Util.alpha(island.recColor, 0.85) : island.inkColor))
-          }
-        }
-      }
+    readonly property int targetWeek: CalendarModel.monthFirstWeek(calView.month.year, calView.month.month, island.weekStart)
+    readonly property int slots: 16
+    readonly property int base: Math.floor(scrollWeek) - 4
+    property real scrollWeek: targetWeek
+    readonly property real monthPos: CalendarModel.monthPosition(scrollWeek, island.weekStart)
+    Behavior on scrollWeek {
+      NumberAnimation { duration: Style.duration(520); easing.type: Easing.Bezier; easing.bezierCurve: island.easeSmooth }
     }
 
-    ParallelAnimation {
-      id: monthSwap
-      NumberAnimation {
-        target: calGrid
-        property: "opacity"
-        from: 0
-        to: 1
-        duration: Style.duration(260)
-        easing.type: Easing.OutCubic
-      }
-      NumberAnimation {
-        target: calSlide
-        property: "x"
-        from: calView.direction * Style.space(28)
-        to: 0
-        duration: Style.duration(360)
-        easing.type: Easing.Bezier
-        easing.bezierCurve: island.easeSmooth
+    Repeater {
+      model: calBody.slots
+
+      Row {
+        id: weekRow
+        required property int index
+        readonly property int week: calBody.base + (((index - calBody.base) % calBody.slots) + calBody.slots) % calBody.slots
+        readonly property var days: CalendarModel.weekDays(week, island.weekStart)
+        y: (week - calBody.scrollWeek) * island.calCell
+        visible: y > -island.calCell && y < calBody.height
+
+        Repeater {
+          model: 7
+
+          Item {
+            id: dayCell
+            required property int index
+            readonly property var info: weekRow.days[index]
+            readonly property real weight: CalendarModel.monthWeight(info.year, info.month, calBody.monthPos)
+            readonly property bool inMonth: weight > 0.5
+            readonly property bool today: info.year === island.nowYear && info.month === island.nowMonth && info.day === island.nowDay
+            width: calView.cellWidth
+            height: island.calCell
+
+            HoverHandler { id: dayHover }
+
+            Rectangle {
+              anchors.centerIn: parent
+              width: Math.min(parent.width, parent.height) - Style.space(4)
+              height: width
+              radius: width / 2
+              color: dayCell.today ? island.accentColor
+                : (dayHover.hovered && dayCell.inMonth ? island.trackColor : Util.alpha(island.trackColor, 0))
+              opacity: dayCell.today ? 0.45 + 0.55 * dayCell.weight : 1
+              scale: dayHover.hovered && !dayCell.today ? 1.08 : 1
+              Behavior on color { ColorAnimation { duration: Style.duration(200) } }
+              Behavior on scale { NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutBack; easing.overshoot: 2.0 } }
+            }
+
+            IText {
+              anchors.centerIn: parent
+              text: String(dayCell.info.day)
+              font.bold: dayCell.today
+              font.features: { "tnum": 1 }
+              readonly property color full: dayCell.info.weekend ? Util.alpha(island.recColor, 0.85) : island.inkColor
+              readonly property color faint: Util.alpha(island.inkColor, 0.22)
+              color: dayCell.today ? island.islandColor : Qt.rgba(
+                faint.r + (full.r - faint.r) * dayCell.weight,
+                faint.g + (full.g - faint.g) * dayCell.weight,
+                faint.b + (full.b - faint.b) * dayCell.weight,
+                faint.a + (full.a - faint.a) * dayCell.weight)
+            }
+          }
+        }
       }
     }
   }

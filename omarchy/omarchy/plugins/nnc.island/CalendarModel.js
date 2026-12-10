@@ -36,6 +36,56 @@ function monthGrid(year, month, firstDay, today) {
   return cells
 }
 
+var DAY_MS = 86400000
+
+function epochOffset(firstDay) {
+  return (4 - normalizeFirstDay(firstDay) + 7) % 7
+}
+
+function weekIndexOf(year, month, day, firstDay) {
+  var days = Math.floor(Date.UTC(year, month, day) / DAY_MS)
+  return Math.floor((days + epochOffset(firstDay)) / 7)
+}
+
+function monthFirstWeek(year, month, firstDay) {
+  return weekIndexOf(year, month, 1, firstDay)
+}
+
+function weekDays(weekIndex, firstDay) {
+  var first = weekIndex * 7 - epochOffset(firstDay)
+  var days = []
+  for (var i = 0; i < 7; i++) {
+    var d = new Date((first + i) * DAY_MS)
+    var weekday = d.getUTCDay()
+    days.push({ year: d.getUTCFullYear(), month: d.getUTCMonth(), day: d.getUTCDate(), weekend: weekday === 0 || weekday === 6 })
+  }
+  return days
+}
+
+function weekRange(centerWeek, before, after) {
+  var weeks = []
+  for (var w = centerWeek - before; w <= centerWeek + after; w++) weeks.push(w)
+  return weeks
+}
+
+function monthPosition(scrollWeek, firstDay) {
+  var whole = Math.floor(scrollWeek)
+  var last = weekDays(whole, firstDay)[6]
+  var year = last.year
+  var month = last.month
+  var start = monthFirstWeek(year, month, firstDay)
+  var next = shiftMonth(year, month, 1)
+  var end = monthFirstWeek(next.year, next.month, firstDay)
+  var frac = end > start ? Math.max(0, Math.min(1, (scrollWeek - start) / (end - start))) : 0
+  return year * 12 + month + frac
+}
+
+function monthWeight(year, month, position) {
+  return Math.max(0, 1 - Math.abs(year * 12 + month - position))
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { sameDay: sameDay, shiftMonth: shiftMonth, weekdayOrder: weekdayOrder, monthGrid: monthGrid }
+  module.exports = { sameDay: sameDay, shiftMonth: shiftMonth, weekdayOrder: weekdayOrder, monthGrid: monthGrid,
+                     weekIndexOf: weekIndexOf, monthFirstWeek: monthFirstWeek, weekDays: weekDays, weekRange: weekRange,
+                     monthPosition: monthPosition, monthWeight: monthWeight }
 }

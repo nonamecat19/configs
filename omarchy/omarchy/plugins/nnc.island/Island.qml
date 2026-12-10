@@ -133,6 +133,10 @@ BarWidget {
   readonly property real calCell: Style.space(36)
   readonly property real calHeight: Style.space(32 + 56 + 24 + 14 + 32 + 26) + calCell * 6
   property int calOffset: 0
+  readonly property int weekStart: {
+    var day = parseInt(setting("weekStart", 1), 10)
+    return day >= 0 && day <= 6 ? day : 1
+  }
   readonly property int nowYear: now.getFullYear()
   readonly property int nowMonth: now.getMonth()
   readonly property int nowDay: now.getDate()

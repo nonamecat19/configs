@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "nnc.island",
+  "name": "Island",
+  "version": "1.0.0",
+  "author": "nnc",
+  "description": "Dynamic island: clock, media, notifications, OSD, recording and microphone in one morphing pill",
+  "kinds": [
+    "bar-widget",
+    "panel"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "barWidget": "Island.qml",
+    "panel": "OsdBridge.qml"
+  },
+  "barWidget": {
+    "displayName": "Island",
+    "description": "Dynamic island in the middle of the bar",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.osd"
+  }
+}

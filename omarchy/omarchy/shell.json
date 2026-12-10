@@ -4,56 +4,13 @@
     "layout": {
       "center": [
         {
-          "format": "dddd HH:mm",
-          "formatAlt": "d MMMM 'W'ww yyyy",
-          "id": "omarchy.clock",
-          "verticalFormat": "HH\n—\nmm"
+          "id": "nnc.island",
+          "format": "HH:mm",
+          "dateFormat": "dddd, d MMMM"
         }
       ],
-      "centerBegin": [
-        {
-          "id": "omarchy.indicators"
-        }
-      ],
-      "centerEnd": [
-        {
-          "cities": [
-            {
-              "name": "Kyiv",
-              "zone": "Europe/Kyiv"
-            },
-            {
-              "name": "Delhi",
-              "zone": "Asia/Kolkata"
-            },
-            {
-              "name": "Tokyo",
-              "zone": "Asia/Tokyo"
-            },
-            {
-              "name": "Los Angeles",
-              "zone": "America/Los_Angeles"
-            },
-            {
-              "name": "New York",
-              "zone": "America/New_York"
-            }
-          ],
-          "id": "omarchy.elsewhen"
-        },
-        {
-          "id": "omarchy.weather"
-        },
-        {
-          "id": "omacom.notification-center"
-        },
-        {
-          "id": "omarchy.microphone"
-        },
-        {
-          "id": "omarchy.system-update"
-        }
-      ],
+      "centerBegin": [],
+      "centerEnd": [],
       "left": [
         {
           "id": "omarchy.menu"
@@ -64,13 +21,22 @@
       ],
       "right": [
         {
+          "id": "omarchy.indicators"
+        },
+        {
           "id": "omarchy.tray"
         },
         {
           "id": "omarchy.keyboard-layout"
         },
         {
-          "id": "omarchy.tailscale"
+          "id": "omacom.notification-center"
+        },
+        {
+          "id": "omarchy.microphone"
+        },
+        {
+          "id": "omarchy.system-update"
         },
         {
           "id": "omarchy.agents",
@@ -93,19 +59,18 @@
           "id": "omarchy.audio"
         },
         {
-          "id": "omarchy.monitor"
-        },
-        {
           "id": "nnc.power",
           "showPercentage": true
         }
       ],
       "tray": []
     },
-    "position": "top"
+    "position": "top",
+    "id": "nnc.bar"
   },
   "disabledPlugins": [
-    "omarchy.nightlight"
+    "omarchy.nightlight",
+    "omarchy.osd"
   ],
   "dock": {
     "pinned": [

@@ -18,8 +18,19 @@ clones from elsewhere is left out — it comes back on its own after a reinstall
 - `hypr/autostart.lua`, `input.lua`, `looknfeel.lua`, `hyprland.lua`
 - `hypr/hypridle.conf`, `hyprlock.conf`
 - `hypr/scripts/` — the two workspace-move scripts `bindings.lua` calls
-- `omarchy/shell.json`, `omarchy/shell.toml` — bar layout, idle timers, font size
+- `omarchy/shell.json`, `omarchy/shell.toml` — bar layout, idle timers, font size, bar height
 - `omarchy/plugins/nnc.power/` — custom bar widget
+- `omarchy/plugins/nnc.bar/` — clone of `omarchy.bar` (selected by `bar.id`)
+  that draws each bar section as a floating pill; search `islands` /
+  `SectionPill` in `Bar.qml` for the changes. Bar code reloads only on
+  `omarchy restart shell`.
+- `omarchy/plugins/nnc.island/` — dynamic island in the bar center: clock,
+  now playing (MPRIS), new notifications (from the notification daemon's
+  `live.json`), volume/brightness OSD, screen recording and microphone in use.
+  It is also a clone of `omarchy.osd`, so every OSD request lands in the
+  island; `omarchy.osd` is disabled in `shell.json`.
+  Left click pins it open, middle click plays/pauses, right click replays
+  notification history; `omarchy-shell nnc.island toggle` opens it from a key.
 - `omarchy/extensions/menu.sh`, `omarchy/branding/`, `omarchy/defaults/agent`
 
 ## Deliberately excluded

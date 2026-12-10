@@ -18,7 +18,7 @@ clones from elsewhere is left out — it comes back on its own after a reinstall
 - `hypr/autostart.lua`, `input.lua`, `looknfeel.lua`, `hyprland.lua`
 - `hypr/hypridle.conf`, `hyprlock.conf`
 - `hypr/scripts/` — the two workspace-move scripts `bindings.lua` calls
-- `omarchy/shell.json` — bar layout, idle timers
+- `omarchy/shell.json`, `omarchy/shell.toml` — bar layout, idle timers, font size
 - `omarchy/plugins/nnc.power/` — custom bar widget
 - `omarchy/extensions/menu.sh`, `omarchy/branding/`, `omarchy/defaults/agent`
 
@@ -35,4 +35,6 @@ clones from elsewhere is left out — it comes back on its own after a reinstall
   left the laptop panel dark with the lid open.
 - `themes/coppernight` — an upstream clone with its own `.git`:
   `git clone https://github.com/hembramnishant50-glitch/omarchy-coppernight-theme ~/.config/omarchy/themes/coppernight`
+- `plugins/omacom.notification-center` — an upstream clone with its own `.git`:
+  `git clone https://github.com/omacom-io/omarchy-notification-center-plugin ~/.config/omarchy/plugins/omacom.notification-center`
 - `themes/aether` — empty directory

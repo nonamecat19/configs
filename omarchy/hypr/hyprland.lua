@@ -38,3 +38,13 @@ hl.config({
 
 -- Note: JetBrains mouse-focus handling is now an Omarchy default
 -- (default/hypr/apps/jetbrains.lua), so the old jetbrains rules were dropped.
+
+o.window(
+  {
+    class = "^BambuStudio$",
+    title = "^bambu-studio$",
+    xwayland = true,
+    float = true,
+  },
+  { no_focus = true }
+)

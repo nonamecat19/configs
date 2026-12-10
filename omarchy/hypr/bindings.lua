@@ -3,12 +3,10 @@
 --
 -- See current bindings: omarchy menu keybindings --print
 
--- Persistent workspaces 1-5, with 1 as the default.
 hl.workspace_rule({ workspace = "1", persistent = true, default = true })
-hl.workspace_rule({ workspace = "2", persistent = true })
-hl.workspace_rule({ workspace = "3", persistent = true })
-hl.workspace_rule({ workspace = "4", persistent = true })
-hl.workspace_rule({ workspace = "5", persistent = true })
+for i = 2, 5 do
+  hl.workspace_rule({ workspace = tostring(i), persistent = true })
+end
 
 -- Applications --------------------------------------------------------------
 
@@ -26,7 +24,7 @@ o.bind("SUPER + SHIFT + T", "Activity", { tui = "btop" })
 
 -- Was: Full screen (Omarchy default).
 hl.unbind("SUPER + F")
-o.bind("SUPER + F", "Apps menu", "omarchy-menu toggle apps")
+o.bind("SUPER + F", "Apps menu", "omarchy-shell omarchy.dock apps")
 
 -- Was: File manager (Omarchy default).
 hl.unbind("SUPER + SHIFT + F")

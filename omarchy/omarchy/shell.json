@@ -1,12 +1,13 @@
 {
   "bar": {
-    "background": "opaque",
+    "background": "glassy",
+    "id": "nnc.bar",
     "layout": {
       "center": [
         {
-          "id": "nnc.island",
+          "dateFormat": "dddd, d MMMM",
           "format": "HH:mm",
-          "dateFormat": "dddd, d MMMM"
+          "id": "nnc.island"
         }
       ],
       "centerBegin": [],
@@ -65,8 +66,7 @@
       ],
       "tray": []
     },
-    "position": "top",
-    "id": "nnc.bar"
+    "position": "top"
   },
   "disabledPlugins": [
     "omarchy.nightlight",

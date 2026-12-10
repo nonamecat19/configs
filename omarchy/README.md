@@ -12,7 +12,8 @@ clones from elsewhere is left out — it comes back on its own after a reinstall
 
 ## What's here
 
-- `hypr/monitors.lua` — HDMI-A-1 at 2560x1440@144, eDP-1 at 320x1440
+- `hypr/monitors.lua` — HDMI-A-1 at 2560x1440@120, DP-1 at 2560x1440@180
+  (scale 1.25), eDP-1 at 320x1440; unlisted monitors fall back to scale 1.25
 - `hypr/bindings.lua` — keybind overrides, plus the `switch:on:Lid Switch`
   override that skips Omarchy's immediate lock on lid close
 - `hypr/autostart.lua`, `input.lua`, `looknfeel.lua`, `hyprland.lua`
@@ -74,3 +75,7 @@ clones from elsewhere is left out — it comes back on its own after a reinstall
 - `plugins/omacom.notification-center` — an upstream clone with its own `.git`:
   `git clone https://github.com/omacom-io/omarchy-notification-center-plugin ~/.config/omarchy/plugins/omacom.notification-center`
 - `themes/aether` — empty directory
+- `hypr/scheme/current.lua` — generated from the active theme
+- `hypr/startup-workspaces.sh` — nothing calls it anymore
+- `hypr/.luarc.json`, `hypr/shaders/` (empty), `themed/*.sample` — editor and
+  shipped scaffolding

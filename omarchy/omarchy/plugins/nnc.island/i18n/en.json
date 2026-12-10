@@ -31,5 +31,6 @@
   "alert.districtsOf": {
     "one": "%2 · %1 district",
     "other": "%2 · %1 districts"
-  }
+  },
+  "osd.muted": "Muted"
 }

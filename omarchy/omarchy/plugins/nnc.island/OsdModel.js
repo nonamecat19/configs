@@ -56,10 +56,73 @@ function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, r
   }
 }
 
+function classify(iconKey, hasProgress) {
+  var k = String(iconKey || "").toLowerCase()
+  if (k === "media-next" || k === "player-next") return "next"
+  if (k === "media-previous" || k === "player-previous") return "previous"
+  if (k === "media-play" || k === "player-play") return "play"
+  if (k === "media-pause" || k === "player-pause") return "pause"
+  if (hasProgress) return "level"
+  return "message"
+}
+
+function levelKind(iconKey) {
+  var k = String(iconKey || "").toLowerCase()
+  if (k.indexOf("volume") === 0 || k === "muted" || k === "mute") return "volume"
+  if (k.indexOf("microphone") === 0 || k.indexOf("mic") === 0) return "microphone"
+  if (k === "brightness" || k === "display") return "brightness"
+  if (k === "keyboard") return "keyboard"
+  return "other"
+}
+
+function isMuted(iconKey) {
+  var k = String(iconKey || "").toLowerCase()
+  return k === "volume-muted" || k === "volume-mute" || k === "muted" || k === "mute"
+}
+
+function volumeGlyph(percent, muted) {
+  if (muted || percent <= 0) return iconFor("volume-muted", 0)
+  if (percent <= 33) return iconFor("volume-low", percent)
+  if (percent <= 66) return iconFor("volume-medium", percent)
+  return iconFor("volume-high", percent)
+}
+
+function durationFor(kind, requested) {
+  if (kind === "next" || kind === "previous" || kind === "auto") return 2500
+  if (kind === "play" || kind === "pause") return 1200
+  if (kind === "level") return 1500
+  var ms = parseInt(requested, 10)
+  return ms > 0 ? Math.max(900, ms) : 1500
+}
+
+function volumeChange(previous, sample) {
+  if (!sample || !sample.valid) return { show: false, state: previous || null }
+  var state = { sinkId: sample.sinkId, percent: Math.round(sample.percent), muted: !!sample.muted }
+  if (!previous || previous.sinkId !== state.sinkId) return { show: false, state: state }
+  return { show: previous.percent !== state.percent || previous.muted !== state.muted, state: state }
+}
+
+function trackKey(title, artist) {
+  var t = String(title || "")
+  return t === "" ? "" : t + "\u0001" + String(artist || "")
+}
+
+function isTrackChange(previousKey, nextKey, samePlayer) {
+  return !!samePlayer && previousKey !== "" && nextKey !== "" && previousKey !== nextKey
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     widestIcon: widestIcon,
     iconFor: iconFor,
-    stateForShow: stateForShow
+    stateForShow: stateForShow,
+    classify: classify,
+    levelKind: levelKind,
+    isMuted: isMuted,
+    volumeGlyph: volumeGlyph,
+    durationFor: durationFor,
+    volumeChange: volumeChange,
+    trackKey: trackKey,
+    isTrackChange: isTrackChange
   }
 }

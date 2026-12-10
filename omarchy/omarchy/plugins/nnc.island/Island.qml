@@ -39,6 +39,8 @@ BarWidget {
   readonly property int padX: Style.space(12)
   readonly property int slotGap: Style.space(8)
   readonly property int cardPad: Style.space(16)
+  readonly property int hoverMargin: Style.space(14)
+  readonly property int cardHoverMargin: Style.space(20)
   readonly property bool topBar: !vertical && (!bar || bar.position === "top")
   readonly property bool locked: !!bar && !!bar.sessionLocked
 
@@ -82,9 +84,26 @@ BarWidget {
 
   property string osdIcon: ""
   property string osdMessage: ""
-  property int osdValue: 0
-  property int osdMax: 100
-  property bool osdProgress: false
+
+  property string levelKind: "volume"
+  property int levelPercent: 0
+  property bool levelMuted: false
+  property string levelGlyph: ""
+
+  property string mediaOsdKind: "auto"
+  property int mediaOsdPulse: 0
+  property real lastMediaOsdAt: 0
+  property string seenTrackKey: ""
+  property var seenPlayer: null
+  readonly property string trackKey: OsdModel.trackKey(trackTitle, trackArtist)
+
+  property string noticeKind: "level"
+  property bool noticeShown: false
+
+  readonly property var sink: Pipewire.defaultAudioSink
+  readonly property real sinkVolume: sink && sink.audio ? sink.audio.volume : -1
+  readonly property bool sinkMuted: sink && sink.audio ? sink.audio.muted : false
+  property var volumeState: null
 
   property string noteApp: ""
   property string noteSummary: ""
@@ -113,8 +132,16 @@ BarWidget {
     return !!s && all.length > 0 && all[0].name === s.name
   }
   property bool queueMenuOpen: false
-  readonly property real osdWidth: Style.space(320)
-  readonly property real osdHeight: compactHeight + Style.space(14)
+  readonly property bool stripMode: expandedMode === "osd" || expandedMode === "level" || expandedMode === "track"
+  readonly property real stripWidth: Math.max(pill.width, Style.space(280))
+  readonly property real stripPad: Style.space(12)
+  readonly property real stripGap: Style.space(8)
+  readonly property real levelRowHeight: Style.space(26)
+  readonly property real trackRowHeight: Style.space(44)
+  readonly property real messageRowHeight: Style.space(26)
+  readonly property real stripRowHeight: expandedMode === "track" ? trackRowHeight
+    : (expandedMode === "level" ? levelRowHeight : messageRowHeight)
+  property bool closingStrip: false
   readonly property real noteWidth: Style.space(400)
   readonly property real noteHeight: Style.space(76)
   readonly property real mediaWidth: Style.space(420)
@@ -149,13 +176,13 @@ BarWidget {
   }
 
   readonly property real targetWidth: {
-    if (expandedMode === "osd") return osdWidth
+    if (stripMode) return stripWidth
     if (expandedMode === "notification") return noteWidth
     if (splitMode) return calWidth + rightWidth
     return pill.width
   }
   readonly property real targetHeight: {
-    if (expandedMode === "osd") return osdHeight
+    if (stripMode) return compactHeight + stripRowHeight + stripGap
     if (expandedMode === "notification") return noteHeight
     if (splitMode) return Math.max(calHeight, rightHeight)
     return pill.height
@@ -170,6 +197,10 @@ BarWidget {
 
   property real cardWidth: 0
   property real cardHeight: 0
+  property real holdWidth: 0
+  property real holdHeight: 0
+  onCardWidthChanged: holdWidth = expandedMode !== "" ? Math.max(holdWidth, cardWidth) : cardWidth
+  onCardHeightChanged: holdHeight = expandedMode !== "" ? Math.max(holdHeight, cardHeight) : cardHeight
   property string morphMode: ""
   property string morphKind: ""
   property real closeSpan: 1
@@ -179,9 +210,10 @@ BarWidget {
     var span = targetHeight - pill.height
     return span > 1 ? Math.max(0, d / span) : 1
   }
-  readonly property real ghostOpacity: morphKind === "open" || morphKind === "close"
-    ? Math.max(0, Math.min(1, 1 - morphProgress / 0.3)) : 0
-  readonly property real contentFade: expandedMode === "" ? Math.max(0, Math.min(1, (morphProgress - 0.22) / 0.5)) : 1
+  readonly property real ghostOpacity: stripMode || (expandedMode === "" && closingStrip) ? 1
+    : (morphKind === "open" || morphKind === "close" ? Math.max(0, Math.min(1, 1 - morphProgress / 0.3)) : 0)
+  readonly property real contentFade: expandedMode === ""
+    ? Math.max(0, Math.min(1, closingStrip ? (morphProgress - 0.55) / 0.35 : (morphProgress - 0.22) / 0.5)) : 1
 
   onTargetWidthChanged: Qt.callLater(morph)
   onTargetHeightChanged: Qt.callLater(morph)
@@ -201,6 +233,8 @@ BarWidget {
     var next = mode === "" ? closeMorph : (from === "" ? openMorph : (from !== mode ? switchMorph : resizeMorph))
     morphKind = next === closeMorph ? "close" : (next === openMorph ? "open" : "other")
     if (next === closeMorph) closeSpan = Math.max(1, cardHeight - pill.height)
+    if (next === closeMorph) closingStrip = from === "osd" || from === "level" || from === "track"
+    else closingStrip = false
     next.toWidth = targetWidth
     next.toHeight = targetHeight
     next.start()
@@ -237,13 +271,81 @@ BarWidget {
     var next = OsdModel.stateForShow(p.icon || "", p.message || "", p.value === undefined ? "" : String(p.value),
       p.max === undefined ? "100" : String(p.max), p.progressText || "", p.duration === undefined ? "1200" : String(p.duration),
       Commons.I18n.formatNumber)
-    osdIcon = next.icon
-    osdMessage = IslandModel.plain(next.message)
-    osdMax = next.maxValue
-    osdValue = next.value
-    osdProgress = next.hasProgress
-    showTransient("osd", next.duration > 0 ? Math.max(900, next.duration) : 1500)
+    var kind = OsdModel.classify(next.iconKey, next.hasProgress)
+    if (kind === "level") {
+      var percent = Math.round(next.value * 100 / next.maxValue)
+      var levelOf = OsdModel.levelKind(next.iconKey)
+      showLevel(levelOf, percent, OsdModel.isMuted(next.iconKey), next.icon)
+    } else if (kind === "message") {
+      osdIcon = next.icon
+      osdMessage = IslandModel.plain(next.message)
+      if (cardOpen()) showNotice("message")
+      else showTransient("osd", OsdModel.durationFor("message", next.duration))
+    } else {
+      showMediaOsd(kind)
+    }
   }
+
+  function openFromHover() {
+    if (underFullscreen || locked) return
+    syncAnchor()
+    hoverOpen = true
+    if (stripMode) {
+      transientTimer.stop()
+      flash = ""
+    }
+  }
+
+  function cardOpen() {
+    return flash === "" && expandedMode !== ""
+  }
+
+  function showNotice(kind) {
+    noticeKind = kind
+    noticeShown = true
+    noticeTimer.restart()
+  }
+
+  function showLevel(kind, percent, muted, glyph) {
+    levelKind = kind
+    levelPercent = Math.max(0, Math.min(100, percent))
+    levelMuted = muted
+    levelGlyph = kind === "volume" ? OsdModel.volumeGlyph(levelPercent, muted) : glyph
+    if (cardOpen()) showNotice("level")
+    else showTransient("level", OsdModel.durationFor("level"))
+  }
+
+  function showMediaOsd(kind) {
+    autoTrack.stop()
+    lastMediaOsdAt = Date.now()
+    if (!hasMedia || cardOpen()) return
+    mediaOsdKind = kind
+    showTransient("track", OsdModel.durationFor(kind))
+    mediaOsdPulse++
+  }
+
+  function readVolume() {
+    var r = OsdModel.volumeChange(volumeState, {
+      valid: !!sink && !!sink.audio && sinkVolume >= 0,
+      sinkId: sink ? sink.id : -1,
+      percent: sinkVolume * 100,
+      muted: sinkMuted
+    })
+    volumeState = r.state
+    if (r.show) showLevel("volume", r.state.percent, r.state.muted, "")
+  }
+
+  function readTrack() {
+    var change = OsdModel.isTrackChange(seenTrackKey, trackKey, player === seenPlayer)
+    seenTrackKey = trackKey
+    seenPlayer = player
+    if (change) autoTrack.restart()
+  }
+
+  onSinkChanged: Qt.callLater(readVolume)
+  onSinkVolumeChanged: Qt.callLater(readVolume)
+  onSinkMutedChanged: Qt.callLater(readVolume)
+  onTrackKeyChanged: readTrack()
 
   function showNotification(row) {
     noteApp = IslandModel.plain(row.app || row.source)
@@ -281,6 +383,7 @@ BarWidget {
       overlayHide.restart()
       queueMenuOpen = false
       calOffset = 0
+      noticeShown = false
     }
   }
   onPlayerChanged: if (!player && expandedMode === "media") pinned = false
@@ -294,6 +397,26 @@ BarWidget {
     repeat: true
     triggeredOnStart: true
     onTriggered: root.now = new Date()
+  }
+
+  PwObjectTracker { objects: root.sink ? [root.sink] : [] }
+
+  Timer {
+    id: noticeTimer
+    interval: 1500
+    onTriggered: root.noticeShown = false
+  }
+
+  Timer {
+    id: autoTrack
+    interval: 450
+    onTriggered: {
+      if (Date.now() - root.lastMediaOsdAt < 1500 || !root.playing || root.cardOpen()) return
+      if (root.flash !== "" && root.flash !== "track") return
+      root.mediaOsdKind = "auto"
+      root.showTransient("track", OsdModel.durationFor("auto"))
+      root.mediaOsdPulse++
+    }
   }
 
   Outage {
@@ -339,7 +462,7 @@ BarWidget {
   Timer {
     id: hoverLeave
     interval: 260
-    onTriggered: if (!pillHover.hovered && !cardHover.hovered) root.hoverOpen = false
+    onTriggered: if (!pillHover.hovered && !cardHover.hovered && !cardInnerHover.hovered && !cardPoint.active && !cardInnerPoint.active) root.hoverOpen = false
   }
 
   Timer {
@@ -383,10 +506,10 @@ BarWidget {
       return "ok"
     }
     function close(): string {
-      if (root.flash === "osd") root.flash = ""
+      if (root.flash === "osd" || root.flash === "level" || root.flash === "track") root.flash = ""
       return "ok"
     }
-    function state(): string { return root.flash === "osd" ? "open" : "closed" }
+    function state(): string { return root.flash === "osd" || root.flash === "level" || root.flash === "track" ? "open" : "closed" }
     function ping(): string { return "ok" }
   }
 
@@ -415,34 +538,36 @@ BarWidget {
       anchors.centerIn: parent
     }
 
-    HoverHandler {
-      id: pillHover
-      enabled: !root.locked
-      onHoveredChanged: {
-        if (hovered) {
-          hoverLeave.stop()
-          if (!root.underFullscreen) {
+    Item {
+      anchors.fill: parent
+      anchors.margins: -root.hoverMargin
+
+      HoverHandler {
+        id: pillHover
+        enabled: !root.locked
+        onHoveredChanged: {
+          if (hovered) {
+            hoverLeave.stop()
+            root.openFromHover()
+          } else {
+            hoverLeave.restart()
+          }
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        cursorShape: Qt.PointingHandCursor
+        onClicked: function(mouse) {
+          if (mouse.button === Qt.MiddleButton) {
+            root.togglePlay()
+          } else if (mouse.button === Qt.RightButton) {
+            IpcRegistry.call("notifications", "showHistory", [])
+          } else if (!root.underFullscreen) {
             root.syncAnchor()
             root.hoverOpen = true
           }
-        } else {
-          hoverLeave.restart()
-        }
-      }
-    }
-
-    MouseArea {
-      anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-      cursorShape: Qt.PointingHandCursor
-      onClicked: function(mouse) {
-        if (mouse.button === Qt.MiddleButton) {
-          root.togglePlay()
-        } else if (mouse.button === Qt.RightButton) {
-          IpcRegistry.call("notifications", "showHistory", [])
-        } else if (!root.underFullscreen) {
-          root.syncAnchor()
-          root.hoverOpen = true
         }
       }
     }
@@ -466,7 +591,7 @@ BarWidget {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "nnc-island"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    mask: Region { item: card }
+    mask: Region { item: hitArea }
 
     HyprlandFocusGrab {
       active: overlay.visible && root.pinned && root.flash === ""
@@ -477,31 +602,28 @@ BarWidget {
       }
     }
 
-    BorderSurface {
-      id: card
+    Item {
+      id: hitArea
       x: Math.round(root.anchorX - width / 2)
-      y: root.anchorY
-      width: root.cardWidth
-      height: root.cardHeight
-      readonly property bool open: root.expandedMode !== "" || root.morphProgress > 0.15
-      radius: Math.min(height / 2, Math.max(Style.cornerRadius, root.compactHeight / 2))
-      color: root.islandColor
-      borderSpec: open ? root.windowBorder : Border.flat(root.borderColor, 1)
-      clip: true
+      y: Math.max(0, card.y - root.cardHoverMargin)
+      width: Math.max(card.width, root.holdWidth) + root.cardHoverMargin * 2
+      height: card.y + Math.max(card.height, root.holdHeight) + root.cardHoverMargin - y
 
-      CompactRow {
-        island: root
-        x: root.viewX(pill.width, (pill.width - width) / 2)
-        y: 0
-        opacity: root.ghostOpacity
-        visible: opacity > 0
+      PointHandler {
+        id: cardPoint
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onActiveChanged: if (!active && !cardHover.hovered && !cardInnerHover.hovered) hoverLeave.restart()
       }
 
       HoverHandler {
         id: cardHover
         onHoveredChanged: {
-          if (hovered) hoverLeave.stop()
-          else hoverLeave.restart()
+          if (hovered) {
+            hoverLeave.stop()
+            if (root.stripMode) root.openFromHover()
+          } else {
+            hoverLeave.restart()
+          }
         }
       }
 
@@ -517,12 +639,58 @@ BarWidget {
           }
         }
       }
+    }
+
+    BorderSurface {
+      id: card
+      x: Math.round(root.anchorX - width / 2)
+      y: root.anchorY
+      width: root.cardWidth
+      height: root.cardHeight
+      readonly property bool open: !root.stripMode && !root.closingStrip && (root.expandedMode !== "" || root.morphProgress > 0.15)
+      radius: Math.min(height / 2, Math.max(Style.cornerRadius, root.compactHeight / 2))
+      color: root.islandColor
+      borderSpec: open ? root.windowBorder : Border.flat(root.borderColor, 1)
+      clip: true
+
+      HoverHandler {
+        id: cardInnerHover
+        onHoveredChanged: {
+          if (hovered) {
+            hoverLeave.stop()
+            if (root.stripMode) root.openFromHover()
+          } else if (!cardHover.hovered) {
+            hoverLeave.restart()
+          }
+        }
+      }
+
+      PointHandler {
+        id: cardInnerPoint
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        onActiveChanged: if (!active && !cardInnerHover.hovered && !cardHover.hovered) hoverLeave.restart()
+      }
+
+      CompactRow {
+        island: root
+        x: root.viewX(pill.width, (pill.width - width) / 2)
+        y: 0
+        opacity: root.ghostOpacity
+        visible: opacity > 0
+        Behavior on opacity {
+          enabled: root.morphKind === "other"
+          NumberAnimation { duration: Style.duration(160) }
+        }
+      }
 
       OsdView { island: root }
+      LevelOsd { island: root }
+      TrackOsd { island: root }
       NoteView { island: root }
       CalendarView { island: root }
       MediaView { id: mediaView; island: root }
       InfoView { id: infoView; island: root }
+      CardNotice { island: root }
     }
   }
 }

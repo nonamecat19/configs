@@ -1,3 +1,6 @@
 [font]
 base-size = 11
 
+[bar]
+size-horizontal = 30
+size-vertical = 32
